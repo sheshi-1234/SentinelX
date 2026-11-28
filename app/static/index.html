@@ -1,102 +1,261 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SentinelX | SOC Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <aside class="sidebar">
-  <div class="brand"><span class="brandmark">&#10022;</span><div><b>SENTINEL<span>X</span></b><small>SECURITY OPERATIONS</small></div></div>
-  <div class="navlabel">WORKSPACE</div>
-  <a class="nav active" href="#overview">&#9638; &nbsp; Overview</a>
-  <a class="nav" href="#alerts">&#9873; &nbsp; Alert queue</a>
-  <a class="nav" href="#mitre">&#9672; &nbsp; MITRE ATT&amp;CK</a>
-  <a class="nav" href="#incidents">&#9673; &nbsp; Incidents</a>
-  <a class="nav" href="#iocs">&#9678; &nbsp; IOC library</a>
-  <div class="sidebottom"><span class="dot"></span> SYSTEM ONLINE <small>WAZUH LIVE / POSTGRES</small></div>
-</aside>
-<main id="overview">
-<header>
-  <div>
-    <div class="eyebrow">SECURITY OPERATIONS CENTER / LIVE TELEMETRY</div>
-    <h1>Security overview</h1>
-    <p>Monitor live Wazuh &amp; Sysmon detections, decode suspicious commands, and manage incidents.</p>
-  </div>
-  <div class="header-right">
-    <span class="live"><i></i> LIVE LAB</span>
-    <label class="toggle-chip"><input type="checkbox" id="autoRefresh" onchange="toggleAutoRefresh()"> Auto-refresh (10s)</label>
-    <button class="outline" id="keyBtn" onclick="setSessionKey()">API Key</button>
-    <button class="outline" onclick="refresh()">&#8635; Refresh</button>
-  </div>
-</header>
-
-<section class="stats">
-  <div class="stat"><label>TOTAL ALERTS</label><strong id="total">&mdash;</strong><small id="totalSub">Active view</small></div>
-  <div class="stat"><label>OPEN ALERTS</label><strong id="open">&mdash;</strong><small>Require analyst review</small></div>
-  <div class="stat"><label>CRITICAL ALERTS</label><strong id="critical">&mdash;</strong><small>Highest severity</small></div>
-  <div class="stat"><label>OPEN INCIDENTS</label><strong id="incidentsCount">&mdash;</strong><small>Active investigations</small></div>
-</section>
-
-<section class="panel" id="mitre">
-  <div class="panelhead">
-    <div><div class="eyebrow">TECHNIQUE COVERAGE</div><h2>MITRE ATT&amp;CK detections</h2></div>
-    <button class="outline" id="clearMitreBtn" onclick="clearMitreFilter()" style="display:none">Clear MITRE filter</button>
-  </div>
-  <div id="mitreChips" class="mitre-chips">Loading&hellip;</div>
-</section>
-
-<section class="panel" id="alerts">
-  <div class="panelhead">
-    <div><div class="eyebrow">DETECTION ENGINE</div><h2>Security alert queue</h2></div>
-    <div class="filters sx-filters">
-      <input type="search" id="searchInput" class="sx-input" placeholder="Search rule, MITRE, cmd, IP..." oninput="debounceAlerts()">
-      <select id="severityFilter" onchange="loadAlerts()">
-        <option value="">All severities</option>
-        <option>critical</option><option>high</option><option>medium</option><option>low</option><option>info</option>
-      </select>
-      <select id="statusFilter" onchange="loadAlerts()">
-        <option value="">All statuses</option>
-        <option>new</option><option>investigating</option><option>resolved</option><option>false_positive</option>
-      </select>
-      <label class="toggle-chip"><input type="checkbox" id="hideSca" checked onchange="refresh()"> Hide CIS/SCA noise</label>
-      <label class="toggle-chip"><input type="checkbox" id="customOnly" onchange="loadAlerts()"> Custom rules (100000+)</label>
-      <button onclick="exportAlerts()">&#8595; Export CSV</button>
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.7 8 11.3 4.6-1.6 8-6.2 8-11.3V5.5L12 2z"/>
+        <path d="M9 12l2 2 4-4"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <b>SENTINEL<span>X</span></b>
+      <small>SOC COMMAND</small>
     </div>
   </div>
-  <div class="tablewrap">
-    <table>
-      <thead>
-        <tr><th>SEVERITY</th><th>TIME</th><th>DETECTION</th><th>ENDPOINT</th><th>SOURCE IP</th><th>RULE</th><th>MITRE</th><th>STATUS</th><th>ACTION</th></tr>
-      </thead>
-      <tbody id="alertRows"><tr><td colspan="9">Loading&hellip;</td></tr></tbody>
-    </table>
+
+  <div class="nav-group">
+    <div class="nav-label">MONITORING</div>
+    <a class="nav active" href="#overview" onclick="setActiveNav(this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>Overview</span>
+    </a>
+    <a class="nav" href="#mitre" onclick="setActiveNav(this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      <span>MITRE ATT&amp;CK</span>
+    </a>
+    <a class="nav" href="#alerts" onclick="setActiveNav(this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span>Alert Queue</span>
+    </a>
   </div>
-</section>
 
-<div class="lower">
-  <section class="panel" id="incidents">
-    <div class="panelhead"><div><div class="eyebrow">CASE MANAGEMENT</div><h2>Incident queue</h2></div><button onclick="newIncident()">+ New incident</button></div>
-    <div id="incidentRows" class="incidentlist">Loading&hellip;</div>
-  </section>
-  <section class="panel" id="iocs">
-    <div class="panelhead"><div><div class="eyebrow">THREAT INTELLIGENCE</div><h2>IOC library</h2></div><button onclick="newIOC()">+ Add IOC</button></div>
-    <div id="iocRows" class="ioclist">Loading&hellip;</div>
-  </section>
-</div>
+  <div class="nav-group">
+    <div class="nav-label">RESPONSE</div>
+    <a class="nav" href="#incidents" onclick="setActiveNav(this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <span>Incidents</span>
+    </a>
+    <a class="nav" href="#iocs" onclick="setActiveNav(this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+      <span>IOC Library</span>
+    </a>
+  </div>
 
-<footer><span>SentinelX v1.1.0</span><span>Live Wazuh + Sysmon SOC Lab &middot; PostgreSQL 17</span><a href="/docs" target="_blank">API documentation &#8599;</a></footer>
+  <div class="side-status">
+    <div class="side-status-row"><span class="pulse-dot"></span><strong>PIPELINE ACTIVE</strong></div>
+    <small>Wazuh 4.x &middot; Sysmon &middot; PG 17</small>
+  </div>
+</aside>
+
+<main id="overview">
+  <header class="topbar">
+    <div class="title-block">
+      <div class="eyebrow">SECURITY OPERATIONS CENTER &middot; REAL-TIME TELEMETRY</div>
+      <h1>Threat Detection Overview</h1>
+      <p>Live Wazuh &amp; Sysmon endpoint detections, PowerShell payload deobfuscation, and incident response.</p>
+    </div>
+    <div class="topbar-actions">
+      <span class="live-badge"><span class="pulse-dot"></span>LIVE</span>
+      <label class="switch-chip">
+        <input type="checkbox" id="autoRefresh" onchange="toggleAutoRefresh()">
+        <span>Auto (10s)</span>
+      </label>
+      <button class="btn btn-ghost" id="keyBtn" onclick="setSessionKey()">API Key</button>
+      <button class="btn btn-primary" onclick="refresh()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span>Refresh</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="kpi-grid">
+    <article class="kpi-card kpi-blue">
+      <div class="kpi-top">
+        <span>TOTAL ALERTS</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+      <strong id="total">&mdash;</strong>
+      <small id="totalSub">Active filter scope</small>
+    </article>
+
+    <article class="kpi-card kpi-amber">
+      <div class="kpi-top">
+        <span>OPEN TRIAGE</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <strong id="open">&mdash;</strong>
+      <small>Awaiting analyst review</small>
+    </article>
+
+    <article class="kpi-card kpi-red">
+      <div class="kpi-top">
+        <span>CRITICAL SEVERITY</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+      <strong id="critical">&mdash;</strong>
+      <small>Immediate containment priority</small>
+    </article>
+
+    <article class="kpi-card kpi-cyan">
+      <div class="kpi-top">
+        <span>OPEN INCIDENTS</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <strong id="incidentsCount">&mdash;</strong>
+      <small>Active case investigations</small>
+    </article>
+  </section>
+
+  <section class="panel" id="mitre">
+    <div class="panel-head">
+      <div>
+        <div class="eyebrow">ADVERSARY COVERAGE</div>
+        <h2>MITRE ATT&amp;CK Techniques</h2>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="clearMitreBtn" onclick="clearMitreFilter()" style="display:none">Clear filter</button>
+    </div>
+    <div id="mitreChips" class="mitre-grid">Loading&hellip;</div>
+  </section>
+
+  <section class="panel" id="alerts">
+    <div class="panel-head panel-head-stack">
+      <div class="panel-title-row">
+        <div>
+          <div class="eyebrow">DETECTION ENGINE</div>
+          <div class="heading-inline">
+            <h2>Security Alert Queue</h2>
+            <span class="count-badge" id="alertCountBadge">0</span>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="exportAlerts()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export CSV</span>
+        </button>
+      </div>
+
+      <div class="filter-bar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="searchInput" placeholder="Search rule ID, MITRE technique, command, or IP..." oninput="debounceAlerts()">
+        </div>
+        <select id="severityFilter" class="select-input" onchange="loadAlerts()">
+          <option value="">All severities</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+          <option value="info">Info</option>
+        </select>
+        <select id="statusFilter" class="select-input" onchange="loadAlerts()">
+          <option value="">All statuses</option>
+          <option value="new">New</option>
+          <option value="investigating">Investigating</option>
+          <option value="resolved">Resolved</option>
+          <option value="false_positive">False Positive</option>
+        </select>
+        <label class="switch-chip"><input type="checkbox" id="hideSca" checked onchange="refresh()"><span>Hide CIS/SCA noise</span></label>
+        <label class="switch-chip"><input type="checkbox" id="customOnly" onchange="loadAlerts()"><span>Custom rules (100000+)</span></label>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Severity</th>
+            <th>Timestamp</th>
+            <th>Detection</th>
+            <th>Endpoint</th>
+            <th>Source IP</th>
+            <th>Rule</th>
+            <th>MITRE</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="alertRows">
+          <tr><td colspan="9" class="empty-cell">Loading live detections&hellip;</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="split-grid">
+    <section class="panel" id="incidents">
+      <div class="panel-head">
+        <div>
+          <div class="eyebrow">CASE MANAGEMENT</div>
+          <h2>Incident Queue</h2>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="newIncident()">+ New Incident</button>
+      </div>
+      <div id="incidentRows" class="card-list">Loading&hellip;</div>
+    </section>
+
+    <section class="panel" id="iocs">
+      <div class="panel-head">
+        <div>
+          <div class="eyebrow">THREAT INTELLIGENCE</div>
+          <h2>IOC Library</h2>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="newIOC()">+ Add IOC</button>
+      </div>
+      <div id="iocRows" class="card-list">Loading&hellip;</div>
+    </section>
+  </div>
+
+  <footer class="footer">
+    <span>SentinelX v1.2.0 &middot; Self-Hosted SOC Platform</span>
+    <span>Wazuh Manager 4.x &middot; Sysmon &middot; FastAPI &middot; PostgreSQL 17</span>
+    <a href="/docs" target="_blank" rel="noopener">OpenAPI Docs &#8599;</a>
+  </footer>
 </main>
 
-<div id="alertModal" class="sx-modal" onclick="if(event.target===this)closeModal()">
-  <div class="sx-modal-card">
-    <div class="sx-modal-head">
-      <div><div class="eyebrow" id="mMeta">ALERT INVESTIGATION</div><h2 id="mTitle">Loading...</h2></div>
-      <button class="outline" onclick="closeModal()">&#10005; Close</button>
+<div id="alertDrawer" class="drawer-backdrop" onclick="if(event.target===this)closeDrawer()">
+  <aside class="drawer">
+    <div class="drawer-head">
+      <div>
+        <div class="eyebrow" id="mMeta">ALERT INVESTIGATION</div>
+        <h2 id="mTitle">Loading...</h2>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="closeDrawer()">Close</button>
     </div>
-    <div id="mBody" class="sx-modal-body"></div>
+    <div id="mBody" class="drawer-body"></div>
+  </aside>
+</div>
+
+<div id="actionModal" class="modal-backdrop" onclick="if(event.target===this)closeDialog()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <h3 id="modalTitle">Action</h3>
+        <p id="modalSubtitle"></p>
+      </div>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="closeDialog()">&#10005;</button>
+    </div>
+    <form id="modalForm" onsubmit="submitDialog(event)">
+      <div id="modalFields" class="modal-fields"></div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" type="button" onclick="closeDialog()">Cancel</button>
+        <button class="btn btn-primary" type="submit" id="modalSubmitBtn">Save</button>
+      </div>
+    </form>
   </div>
 </div>
 
+<div id="toastStack" class="toast-stack"></div>
+
 <script src="/static/app.js"></script>
-</body></html>
+</body>
+</html>
