@@ -1,0 +1,87 @@
+<!-- Local custom rules -->
+
+<group name="local,syslog,sshd,">
+  <rule id="100001" level="5">
+    <if_sid>5716</if_sid>
+    <srcip>1.1.1.1</srcip>
+    <description>sshd: authentication failed from IP 1.1.1.1.</description>
+    <group>authentication_failed,pci_dss_10.2.4,pci_dss_10.2.5,</group>
+  </rule>
+</group>
+
+<group name="local,windows,sysmon,">
+
+  <rule id="100010" level="7">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)calc\.exe$</field>
+    <description>SentinelX: Windows Calculator process creation detected.</description>
+    <group>sysmon,process_creation,windows,</group>
+  </rule>
+
+  <rule id="100011" level="7">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)(powershell|pwsh)\.exe$</field>
+    <description>SentinelX: PowerShell process execution detected.</description>
+    <mitre>
+      <id>T1059.001</id>
+    </mitre>
+    <group>sysmon,process_creation,windows,powershell,</group>
+  </rule>
+
+  <rule id="100012" level="10">
+    <if_sid>92057</if_sid>
+    <description>SentinelX: PowerShell launched with an encoded command.</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1027</id>
+    </mitre>
+    <group>sysmon,process_creation,windows,powershell,encoded_command,</group>
+  </rule>
+
+  <rule id="100013" level="8">
+    <if_group>sysmon_event1|sysmon_eid1_detections</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(whoami|net|net1|nltest)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(whoami|\buser\b|\blocalgroup\b|domain_trusts|dclist)</field>
+    <description>SentinelX: Account or system discovery command executed.</description>
+    <mitre>
+      <id>T1033</id>
+      <id>T1087</id>
+    </mitre>
+    <group>sysmon,process_creation,windows,discovery,</group>
+  </rule>
+
+  <rule id="100014" level="11">
+    <if_group>sysmon_event1|sysmon_eid1_detections</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(certutil|mshta|bitsadmin)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(urlcache|split|-encode|-decode|http|https|javascript:|vbscript:|/transfer)</field>
+    <description>SentinelX: Suspicious LOLBin staging or encoding utility executed.</description>
+    <mitre>
+      <id>T1105</id>
+      <id>T1218.005</id>
+    </mitre>
+    <group>sysmon,process_creation,windows,lolbin,</group>
+  </rule>
+
+  <rule id="100015" level="10">
+    <if_group>sysmon_event1|sysmon_eid1_detections</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\schtasks\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)/create</field>
+    <description>SentinelX: Scheduled task creation detected (potential persistence).</description>
+    <mitre>
+      <id>T1053.005</id>
+    </mitre>
+    <group>sysmon,process_creation,windows,persistence,</group>
+  </rule>
+
+  <rule id="100016" level="12">
+    <if_group>sysmon_event1|sysmon_eid1_detections</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\reg\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\badd\b.*\\+CurrentVersion\\+Run</field>
+    <description>SentinelX: Registry Run key persistence modification detected.</description>
+    <mitre>
+      <id>T1547.001</id>
+    </mitre>
+    <group>sysmon,process_creation,windows,persistence,registry,</group>
+  </rule>
+
+</group>

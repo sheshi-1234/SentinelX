@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SentinelX | SOC Console</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><span class="brandmark">&#10022;</span><div><b>SENTINEL<span>X</span></b><small>SECURITY OPERATIONS</small></div></div>
+  <div class="navlabel">WORKSPACE</div>
+  <a class="nav active" href="#overview">&#9638; &nbsp; Overview</a>
+  <a class="nav" href="#alerts">&#9873; &nbsp; Alert queue</a>
+  <a class="nav" href="#mitre">&#9672; &nbsp; MITRE ATT&amp;CK</a>
+  <a class="nav" href="#incidents">&#9673; &nbsp; Incidents</a>
+  <a class="nav" href="#iocs">&#9678; &nbsp; IOC library</a>
+  <div class="sidebottom"><span class="dot"></span> SYSTEM ONLINE <small>WAZUH LIVE / POSTGRES</small></div>
+</aside>
+<main id="overview">
+<header>
+  <div>
+    <div class="eyebrow">SECURITY OPERATIONS CENTER / LIVE TELEMETRY</div>
+    <h1>Security overview</h1>
+    <p>Monitor live Wazuh &amp; Sysmon detections, decode suspicious commands, and manage incidents.</p>
+  </div>
+  <div class="header-right">
+    <span class="live"><i></i> LIVE LAB</span>
+    <label class="toggle-chip"><input type="checkbox" id="autoRefresh" onchange="toggleAutoRefresh()"> Auto-refresh (10s)</label>
+    <button class="outline" id="keyBtn" onclick="setSessionKey()">API Key</button>
+    <button class="outline" onclick="refresh()">&#8635; Refresh</button>
+  </div>
+</header>
+
+<section class="stats">
+  <div class="stat"><label>TOTAL ALERTS</label><strong id="total">&mdash;</strong><small id="totalSub">Active view</small></div>
+  <div class="stat"><label>OPEN ALERTS</label><strong id="open">&mdash;</strong><small>Require analyst review</small></div>
+  <div class="stat"><label>CRITICAL ALERTS</label><strong id="critical">&mdash;</strong><small>Highest severity</small></div>
+  <div class="stat"><label>OPEN INCIDENTS</label><strong id="incidentsCount">&mdash;</strong><small>Active investigations</small></div>
+</section>
+
+<section class="panel" id="mitre">
+  <div class="panelhead">
+    <div><div class="eyebrow">TECHNIQUE COVERAGE</div><h2>MITRE ATT&amp;CK detections</h2></div>
+    <button class="outline" id="clearMitreBtn" onclick="clearMitreFilter()" style="display:none">Clear MITRE filter</button>
+  </div>
+  <div id="mitreChips" class="mitre-chips">Loading&hellip;</div>
+</section>
+
+<section class="panel" id="alerts">
+  <div class="panelhead">
+    <div><div class="eyebrow">DETECTION ENGINE</div><h2>Security alert queue</h2></div>
+    <div class="filters sx-filters">
+      <input type="search" id="searchInput" class="sx-input" placeholder="Search rule, MITRE, cmd, IP..." oninput="debounceAlerts()">
+      <select id="severityFilter" onchange="loadAlerts()">
+        <option value="">All severities</option>
+        <option>critical</option><option>high</option><option>medium</option><option>low</option><option>info</option>
+      </select>
+      <select id="statusFilter" onchange="loadAlerts()">
+        <option value="">All statuses</option>
+        <option>new</option><option>investigating</option><option>resolved</option><option>false_positive</option>
+      </select>
+      <label class="toggle-chip"><input type="checkbox" id="hideSca" checked onchange="refresh()"> Hide CIS/SCA noise</label>
+      <label class="toggle-chip"><input type="checkbox" id="customOnly" onchange="loadAlerts()"> Custom rules (100000+)</label>
+      <button onclick="exportAlerts()">&#8595; Export CSV</button>
+    </div>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr><th>SEVERITY</th><th>TIME</th><th>DETECTION</th><th>ENDPOINT</th><th>SOURCE IP</th><th>RULE</th><th>MITRE</th><th>STATUS</th><th>ACTION</th></tr>
+      </thead>
+      <tbody id="alertRows"><tr><td colspan="9">Loading&hellip;</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<div class="lower">
+  <section class="panel" id="incidents">
+    <div class="panelhead"><div><div class="eyebrow">CASE MANAGEMENT</div><h2>Incident queue</h2></div><button onclick="newIncident()">+ New incident</button></div>
+    <div id="incidentRows" class="incidentlist">Loading&hellip;</div>
+  </section>
+  <section class="panel" id="iocs">
+    <div class="panelhead"><div><div class="eyebrow">THREAT INTELLIGENCE</div><h2>IOC library</h2></div><button onclick="newIOC()">+ Add IOC</button></div>
+    <div id="iocRows" class="ioclist">Loading&hellip;</div>
+  </section>
+</div>
+
+<footer><span>SentinelX v1.1.0</span><span>Live Wazuh + Sysmon SOC Lab &middot; PostgreSQL 17</span><a href="/docs" target="_blank">API documentation &#8599;</a></footer>
+</main>
+
+<div id="alertModal" class="sx-modal" onclick="if(event.target===this)closeModal()">
+  <div class="sx-modal-card">
+    <div class="sx-modal-head">
+      <div><div class="eyebrow" id="mMeta">ALERT INVESTIGATION</div><h2 id="mTitle">Loading...</h2></div>
+      <button class="outline" onclick="closeModal()">&#10005; Close</button>
+    </div>
+    <div id="mBody" class="sx-modal-body"></div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body></html>
