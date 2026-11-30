@@ -20,7 +20,7 @@
     </div>
     <div class="brand-text">
       <b>SENTINEL<span>X</span></b>
-      <small>SOC COMMAND</small>
+      <small>THREAT DEFENSE</small>
     </div>
   </div>
 
@@ -29,6 +29,10 @@
     <a class="nav active" href="#overview" onclick="setActiveNav(this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
       <span>Overview</span>
+    </a>
+    <a class="nav" href="#analytics" onclick="setActiveNav(this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>Risk &amp; Trends</span>
     </a>
     <a class="nav" href="#mitre" onclick="setActiveNav(this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
@@ -41,7 +45,11 @@
   </div>
 
   <div class="nav-group">
-    <div class="nav-label">RESPONSE</div>
+    <div class="nav-label">POSTURE &amp; RESPONSE</div>
+    <a class="nav" href="#vulnerabilities" onclick="setActiveNav(this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span>Vulnerabilities</span>
+    </a>
     <a class="nav" href="#incidents" onclick="setActiveNav(this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
       <span>Incidents</span>
@@ -49,6 +57,10 @@
     <a class="nav" href="#iocs" onclick="setActiveNav(this)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
       <span>IOC Library</span>
+    </a>
+    <a class="nav" href="#reports" onclick="event.preventDefault();openExecutiveReport()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>
+      <span>SOC Report</span>
     </a>
   </div>
 
@@ -63,7 +75,7 @@
     <div class="title-block">
       <div class="eyebrow">SECURITY OPERATIONS CENTER &middot; REAL-TIME TELEMETRY</div>
       <h1>Threat Detection Overview</h1>
-      <p>Live Wazuh &amp; Sysmon endpoint detections, PowerShell payload deobfuscation, and incident response.</p>
+      <p>Live Wazuh &amp; Sysmon endpoint detections, vulnerability management, IOC enrichment, playbooks, and SOC reporting.</p>
     </div>
     <div class="topbar-actions">
       <span class="live-badge"><span class="pulse-dot"></span>LIVE</span>
@@ -71,7 +83,11 @@
         <input type="checkbox" id="autoRefresh" onchange="toggleAutoRefresh()">
         <span>Auto (10s)</span>
       </label>
-      <button class="btn btn-ghost" id="keyBtn" onclick="setSessionKey()">API Key</button>
+      <button class="btn btn-ghost" onclick="openExecutiveReport()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span>Executive Report</span>
+      </button>
+      <button class="btn btn-ghost" id="keyBtn" onclick="setSessionKey()">Unlock API Key</button>
       <button class="btn btn-primary" onclick="refresh()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
         <span>Refresh</span>
@@ -114,6 +130,43 @@
       </div>
       <strong id="incidentsCount">&mdash;</strong>
       <small>Active case investigations</small>
+    </article>
+  </section>
+
+  <section class="analytics-grid" id="analytics">
+    <article class="panel risk-panel">
+      <div class="panel-head">
+        <div>
+          <div class="eyebrow">POSTURE SCORING</div>
+          <h2>Environment Risk Score</h2>
+        </div>
+        <span class="pill info" id="riskLevelBadge">Calculating</span>
+      </div>
+      <div class="risk-body">
+        <div class="risk-gauge">
+          <svg viewBox="0 0 120 120">
+            <circle class="gauge-bg" cx="60" cy="60" r="50"/>
+            <circle class="gauge-fill" id="riskScoreRing" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
+          </svg>
+          <div class="gauge-center">
+            <strong id="riskScoreValue">0</strong>
+            <small>/ 100</small>
+          </div>
+        </div>
+        <div class="endpoint-risks" id="endpointRisks">Loading endpoint posture&hellip;</div>
+      </div>
+    </article>
+
+    <article class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="eyebrow">TELEMETRY TRENDS</div>
+          <h2>Alert Volume &amp; Severity</h2>
+        </div>
+      </div>
+      <div id="trendChart" class="trend-chart">Loading trend&hellip;</div>
+      <div class="divider-sm"></div>
+      <div id="severityBars" class="sev-bars"></div>
     </article>
   </section>
 
@@ -191,11 +244,59 @@
     </div>
   </section>
 
+  <section class="panel" id="vulnerabilities">
+    <div class="panel-head panel-head-stack">
+      <div class="panel-title-row">
+        <div>
+          <div class="eyebrow">VULNERABILITY &amp; POSTURE MANAGEMENT</div>
+          <div class="heading-inline">
+            <h2>Prioritized Vulnerabilities &amp; Weaknesses</h2>
+            <span class="count-badge" id="vulnBadge">0 findings</span>
+          </div>
+        </div>
+        <div class="vuln-pills" id="vulnSummaryBar"></div>
+      </div>
+      <div class="filter-bar">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="vulnSearch" placeholder="Filter by CVE, package, endpoint, rule, or remediation..." oninput="renderVulnerabilities()">
+        </div>
+        <select id="vulnSeverityFilter" class="select-input" onchange="renderVulnerabilities()">
+          <option value="">All severities</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+          <option value="info">Info</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Priority</th>
+            <th>Severity</th>
+            <th>CVE / Rule</th>
+            <th>Category</th>
+            <th>Endpoint</th>
+            <th>Weakness &amp; Remediation</th>
+            <th>Hits</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="vulnRows">
+          <tr><td colspan="8" class="empty-cell">Scanning stored CVE and SCA telemetry&hellip;</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
   <div class="split-grid">
     <section class="panel" id="incidents">
       <div class="panel-head">
         <div>
-          <div class="eyebrow">CASE MANAGEMENT</div>
+          <div class="eyebrow">CASE MANAGEMENT &amp; PLAYBOOKS</div>
           <h2>Incident Queue</h2>
         </div>
         <button class="btn btn-primary btn-sm" onclick="newIncident()">+ New Incident</button>
@@ -206,7 +307,7 @@
     <section class="panel" id="iocs">
       <div class="panel-head">
         <div>
-          <div class="eyebrow">THREAT INTELLIGENCE</div>
+          <div class="eyebrow">THREAT INTELLIGENCE &amp; ENRICHMENT</div>
           <h2>IOC Library</h2>
         </div>
         <button class="btn btn-primary btn-sm" onclick="newIOC()">+ Add IOC</button>
@@ -216,7 +317,7 @@
   </div>
 
   <footer class="footer">
-    <span>SentinelX v1.2.0 &middot; Self-Hosted SOC Platform</span>
+    <span>SentinelX v2.0.0 &middot; Full-Stack SOC &amp; Threat Detection Platform</span>
     <span>Wazuh Manager 4.x &middot; Sysmon &middot; FastAPI &middot; PostgreSQL 17</span>
     <a href="/docs" target="_blank" rel="noopener">OpenAPI Docs &#8599;</a>
   </footer>
@@ -251,6 +352,26 @@
         <button class="btn btn-primary" type="submit" id="modalSubmitBtn">Save</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div id="reportModal" class="modal-backdrop report-backdrop" onclick="if(event.target===this)closeReportModal()">
+  <div class="report-modal-card">
+    <div class="modal-head report-toolbar">
+      <div>
+        <h3 id="reportModalTitle">Security Investigation Report</h3>
+        <p id="reportModalMeta"></p>
+      </div>
+      <div class="report-actions">
+        <button class="btn btn-ghost btn-sm" type="button" onclick="copyReportMd()">Copy MD</button>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="downloadReportMd()">Download .md</button>
+        <button class="btn btn-primary btn-sm" type="button" onclick="printReport()">Print / Save PDF</button>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="closeReportModal()">&#10005;</button>
+      </div>
+    </div>
+    <div class="report-scroll">
+      <article id="reportSheet" class="report-sheet"></article>
+    </div>
   </div>
 </div>
 
