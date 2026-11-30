@@ -1,6 +1,6 @@
 # SentinelX — End-to-End SOC & Threat Detection Platform
 
-SentinelX is a self-hosted Security Operations Center (SOC) dashboard and custom detection engineering lab. It ingests live Windows endpoint telemetry (Sysmon + Wazuh Agent) through an Ubuntu Wazuh Manager and a checkpointed Python forwarder into a FastAPI + PostgreSQL backend with a real-time triage web console.
+SentinelX is a self-hosted Security Operations Center (SOC) and detection engineering platform. It ingests live Windows endpoint telemetry (Sysmon + Wazuh Agent) through an Ubuntu Wazuh Manager and a checkpointed Python forwarder into a FastAPI + PostgreSQL 17 backend with an enterprise dark-mode web console.
 
 ---
 
@@ -12,18 +12,23 @@ flowchart LR
     B -->|alerts.json| C[Checkpointed Forwarder<br/>systemd + inode/offset state]
     C -->|POST /api/ingest/wazuh<br/>X-API-Key Auth| D[Windows 11 SOC Host<br/>FastAPI + SQLAlchemy]
     D <--> E[(PostgreSQL 17)]
-    D <--> F[SentinelX Triage Console<br/>HTML / JS / CSS]
+    D <--> F[SentinelX Console<br/>SIEM · SECOPS UI]
+    D -.->|Optional IOC Lookup| G[VirusTotal / AbuseIPDB]
 ```
 
 ---
 
-## Key Capabilities
+## Core SOC Capabilities
 
-* **Resilient Telemetry Pipeline:** Checkpointed Python forwarder (`wazuh/sentinelx_forwarder.py`) runs as a `systemd` service, tracks `alerts.json` inode/byte offsets across restarts and log rotations, retries with backoff, and deduplicates alerts via `external_id`.
-* **SOC Triage Console:** Filter alerts by severity, status, custom rules (`100000+`), or suppress baseline SCA compliance noise with one toggle.
-* **Automated Payload Deobfuscation:** Automatically detects and decodes Base64-encoded PowerShell (`-enc` / `-EncodedCommand`) payloads directly inside the alert inspector.
-* **Case Management & IOC Tracking:** Escalate alerts into tracked Incidents, update alert triage statuses, and store malicious IPs/hashes in the IOC Library behind `X-API-Key` authentication.
-* **Live MITRE ATT&CK Coverage:** Aggregates active detections into a real-time technique breakdown (validated across 9 techniques).
+* **SIEM Integration:** Real-time ingestion of Windows Sysmon and Wazuh Manager telemetry via a `systemd`-managed Python forwarder (`wazuh/sentinelx_forwarder.py`) with inode/offset checkpointing, retry backoff, and `external_id` deduplication.
+* **Custom Threat Detection:** Six custom PCRE2 Wazuh rules (`100011`–`100016`) covering execution, defense evasion, discovery, LOLBin staging, and persistence, alongside built-in Wazuh authentication and vulnerability detections.
+* **Threat Hunting & Deobfuscation:** Full-text search across commands, rules, IPs, and endpoints; severity/status/custom-rule filters; slide-over raw JSON inspector; and automatic UTF-16LE Base64 PowerShell (`-enc` / `-EncodedCommand`) decoding.
+* **MITRE ATT&CK Mapping:** Live aggregation of active detections mapped to MITRE ATT&CK techniques (validated across 9 techniques) with interactive filter chips.
+* **Risk Scoring & Telemetry Trends:** Live 0–100 environment and per-endpoint risk scoring, alert volume trend visualization, and severity distribution analytics (`/api/analytics`).
+* **Vulnerability & Weakness Management:** Dedicated `/api/vulnerabilities` engine that deduplicates and prioritizes Wazuh CVE and CIS/SCA misconfiguration findings with remediation guidance.
+* **Threat Intelligence & IOC Enrichment:** IOC Library supporting IPs, domains, URLs, and file hashes with one-click enrichment (`/api/iocs/{id}/enrich`) combining local SIEM alert correlation, RFC1918/hash classification, and optional VirusTotal / AbuseIPDB API lookups.
+* **Incident Response & Playbooks:** Alert-to-incident escalation, lifecycle tracking (`open` → `investigating` → `contained` → `closed`), and rule/MITRE-mapped NIST 800-61 containment, investigation, and remediation checklists.
+* **Investigation & Executive Reporting:** One-click Case Investigation Reports and Executive SOC Reports downloadable as Markdown (`.md`) or printable to PDF, plus filtered CSV alert exports.
 
 ---
 
@@ -45,9 +50,9 @@ Custom rules are defined in [`wazuh/local_rules.xml`](wazuh/local_rules.xml) tar
 ## Tech Stack
 
 * **Backend:** Python 3.11, FastAPI, Uvicorn, SQLAlchemy, PostgreSQL 17
-* **Frontend:** Static HTML5, CSS3, Vanilla JavaScript (zero build dependencies)
+* **Frontend:** HTML5, CSS3, Vanilla JavaScript (zero build dependencies, print-ready PDF CSS)
 * **SIEM & Telemetry:** Wazuh Manager 4.x, Wazuh Agent, Microsoft Sysmon, custom PCRE2 XML rules
-* **Operations & Security:** `systemd`, environment-based secret management (`.env`), API-key protected write/ingest routes
+* **Operations & Security:** `systemd`, `.env` secret management, `X-API-Key` protected ingestion and write routes, Docker
 
 ---
 
@@ -56,11 +61,14 @@ Custom rules are defined in [`wazuh/local_rules.xml`](wazuh/local_rules.xml) tar
 ```text
 SentinelX/
 ├── app/
-│   ├── main.py              # FastAPI application entrypoint
+│   ├── config.py            # Environment & optional TI provider settings
+│   ├── main.py              # FastAPI entrypoint
 │   ├── models.py            # SQLAlchemy models (Alert, Incident, IOC)
-│   ├── routers/api.py       # Ingestion, triage, MITRE, incident & IOC endpoints
-│   ├── services/            # Detection enrichment & Base64 PowerShell decoding
-│   └── static/              # SOC console UI (index.html, app.js, style.css)
+│   ├── routers/api.py       # Ingestion, triage, analytics, vulns, IOC & report APIs
+│   ├── services/
+│   │   ├── detection.py     # Wazuh event normalization
+│   │   └── soc_intel.py     # Risk scoring, CVE/SCA extractor, TI enrichment, playbooks & reports
+│   └── static/              # Enterprise SOC UI (index.html, app.js, style.css)
 ├── wazuh/
 │   ├── local_rules.xml                  # Custom Wazuh rules (100011-100016)
 │   ├── sentinelx_forwarder.py           # Checkpointed alerts.json -> API forwarder
@@ -68,7 +76,7 @@ SentinelX/
 │   └── sentinelx-forwarder.env.example  # Sanitized forwarder config template
 ├── docs/screenshots/        # Console screenshots
 ├── .env.example             # Sanitized backend environment template
-├── docker-compose.yml       # Optional containerized stack
+├── docker-compose.yml
 ├── Dockerfile
 └── requirements.txt
 ```
@@ -79,14 +87,14 @@ SentinelX/
 
 ### 1. Backend & SOC Console (Host)
 ```bash
-git clone https://github.com/<your-username>/SentinelX.git
+git clone [https://github.com/sheshi-1234/SentinelX.git](https://github.com/sheshi-1234/SentinelX.git)
 cd SentinelX
 cp .env.example .env
-# Edit .env with your PostgreSQL credentials and a generated APP_API_KEY
+# Edit .env with your PostgreSQL credentials, APP_API_KEY, and optional VT/AbuseIPDB keys
 pip install -r requirements.txt
 python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
-Open `http://127.0.0.1:8000` in your browser and click **API Key** to unlock triage and case-management actions.
+Open `http://127.0.0.1:8000` and click **Unlock API Key** to enable triage, escalation, and IOC enrichment actions.
 
 ### 2. Wazuh Rules & Forwarder (Ubuntu Manager)
 ```bash
@@ -105,7 +113,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now sentinelx-forwarder
 
 ## Detection Validation (Safe Lab Simulation)
 
-All custom rules were validated on an isolated Windows 10 VM using benign, self-cleaning PowerShell commands that immediately remove temporary files, scheduled tasks, and test registry values:
+All custom rules were validated on an isolated Windows 10 VM using benign, self-cleaning commands:
 
 ```powershell
 whoami.exe /all | Out-Null; net.exe user | Out-Null
@@ -118,14 +126,18 @@ reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "SentinelXLa
 
 ## Screenshots
 
-| Live SOC Triage Console | Alert Inspector & Base64 Decoding |
+| Live SOC Overview, Risk Score & Trends | Alert Inspector, Base64 Decoding & Playbook |
 | :---: | :---: |
 | ![SentinelX Dashboard](docs/screenshots/dashboard-overview.png) | ![Alert Inspector](docs/screenshots/alert-inspector.png) |
+
+| Prioritized Vulnerabilities & Weaknesses | Executive & Case Investigation Reporting |
+| :---: | :---: |
+| ![Vulnerability Management](docs/screenshots/vulnerabilities.png) | ![SOC Report](docs/screenshots/soc-report.png) |
 
 ---
 
 ## Security & Hardening Notes
 
 * Production credentials (`.env` and `/etc/sentinelx-forwarder.env`) are excluded via `.gitignore` and restricted with `chmod 600`.
-* Ingestion (`/api/ingest/wazuh`) and state-mutating triage routes require a valid `X-API-Key` header.
+* Ingestion (`/api/ingest/wazuh`) and all state-mutating triage, incident, and enrichment routes require a valid `X-API-Key` header.
 * All simulated attack tests were executed strictly within an isolated local VMware lab environment.

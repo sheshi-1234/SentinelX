@@ -202,6 +202,27 @@ function riskColor(level) {
   return '#10b981';
 }
 
+const RULE_LABELS = {
+  '100011': 'PowerShell Exec',
+  '100012': 'Encoded PowerShell',
+  '100013': 'Account Enum',
+  '100014': 'LOLBin Staging',
+  '100015': 'Scheduled Task',
+  '100016': 'Registry Run Key',
+  '23504': 'CVE Medium',
+  '23505': 'CVE High',
+  '23506': 'CVE Critical'
+};
+
+function filterByRule(ruleId) {
+  const input = document.getElementById('searchInput');
+  if (input) input.value = ruleId;
+  loadAlerts();
+  document.getElementById('alerts')?.scrollIntoView({ behavior: 'smooth' });
+}
+
+
+
 async function loadAnalytics() {
   const hideSca = document.getElementById('hideSca').checked;
   const data = await api('/analytics?hide_sca=' + (hideSca ? 'true' : 'false'));
@@ -232,6 +253,24 @@ async function loadAnalytics() {
       <div class="ep-row-meta">Open: ${ep.open_alerts} &middot; Crit: ${ep.critical} &middot; High: ${ep.high} &middot; Med: ${ep.medium}</div>
     </div>
   `).join('') || '<div class="empty-state">No endpoint telemetry scored yet.</div>';
+
+  const topRulesEl = document.getElementById('topRulesGrid');
+  if (topRulesEl) {
+    topRulesEl.innerHTML = (data.top_rules || []).map(r => {
+      const rid = String(r.rule_id || '');
+      const isCustom = rid.length >= 6 && rid.startsWith('1');
+      const label = RULE_LABELS[rid] || (isCustom ? 'Custom Rule' : 'Wazuh Rule');
+      return `
+        <button class="rule-chip" onclick="filterByRule('${esc(rid)}')" title="Filter queue by Rule ${esc(rid)}">
+          <div class="rule-chip-left">
+            <span class="code-tag ${isCustom ? 'mitre-tag' : ''}">${esc(rid)}</span>
+            <span class="rule-chip-name">${esc(label)}</span>
+          </div>
+          <span class="rule-chip-count">${r.count}</span>
+        </button>
+      `;
+    }).join('') || '<div class="empty-state" style="grid-column:1/-1">No rule hits recorded.</div>';
+  }
 
   const trend = data.trend || [];
   const trendEl = document.getElementById('trendChart');

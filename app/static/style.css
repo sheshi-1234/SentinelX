@@ -103,9 +103,10 @@ body {
 
 .brand-text small {
   display: block;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: var(--dim);
+  margin-top: 2px;
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: var(--muted);
   font-weight: 600;
 }
 
@@ -521,6 +522,78 @@ main {
   font-size: 11.5px;
   color: var(--muted);
   font-family: var(--font-mono);
+}
+
+.risk-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.top-rules-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sub-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  color: var(--dim);
+  text-transform: uppercase;
+}
+
+.top-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rule-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.rule-chip:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: var(--surface-hover);
+}
+
+.rule-chip-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rule-chip-name {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rule-chip-count {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+  background: rgba(148, 163, 184, 0.12);
+  padding: 2px 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
 }
 
 .trend-chart {
