@@ -141,3 +141,6 @@ reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "SentinelXLa
 * Production credentials (`.env` and `/etc/sentinelx-forwarder.env`) are excluded via `.gitignore` and restricted with `chmod 600`.
 * Ingestion (`/api/ingest/wazuh`) and all state-mutating triage, incident, and enrichment routes require a valid `X-API-Key` header.
 * All simulated attack tests were executed strictly within an isolated local VMware lab environment.
+
+## License
+This project is licensed under the [MIT License](LICENSE).
