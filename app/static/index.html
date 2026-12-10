@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SentinelX | SOC Console</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233b82f6' stroke-width='2'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
 <aside class="sidebar">
@@ -168,10 +169,17 @@
           <div class="eyebrow">TELEMETRY TRENDS</div>
           <h2>Alert Volume &amp; Severity</h2>
         </div>
+        <div class="trend-legend">
+          <span><i class="legend-dot total"></i>Total</span>
+          <span><i class="legend-dot crit"></i>Crit / High</span>
+        </div>
       </div>
       <div id="trendChart" class="trend-chart">Loading trend&hellip;</div>
       <div class="divider-sm"></div>
       <div id="severityBars" class="sev-bars"></div>
+      <div class="divider-sm"></div>
+      <div class="sub-eyebrow" style="margin-bottom: 10px;">TELEMETRY SNAPSHOT</div>
+      <div class="telemetry-summary" id="telemetrySummary"></div>
     </article>
   </section>
 
@@ -184,6 +192,24 @@
       <button class="btn btn-ghost btn-sm" id="clearMitreBtn" onclick="clearMitreFilter()" style="display:none">Clear filter</button>
     </div>
     <div id="mitreChips" class="mitre-grid">Loading&hellip;</div>
+  </section>
+
+  <section id="chainsPanel" class="panel chains-panel" style="display:none;">
+  <div class="panel-head">
+    <div class="heading-inline">
+      <h2>Active Attack Chains</h2>
+      <span id="chainsCountBadge" class="count-badge chain-badge">0 open</span>
+    </div>
+    <select id="chainStatusFilter" class="select-input" onchange="loadAttackChains()">
+      <option value="">All Statuses</option>
+      <option value="OPEN" selected>Open Only</option>
+      <option value="INVESTIGATING">Investigating</option>
+      <option value="CONTAINED">Contained</option>
+      <option value="RESOLVED">Resolved</option>
+      <option value="FALSE_POSITIVE">False Positive</option>
+    </select>
+  </div>
+  <div id="attackChainsList" class="chains-grid"></div>
   </section>
 
   <section class="panel" id="alerts">
@@ -382,6 +408,6 @@
 
 <div id="toastStack" class="toast-stack"></div>
 
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=3"></script>
 </body>
 </html>

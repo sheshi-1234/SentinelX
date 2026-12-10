@@ -9,9 +9,18 @@ from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, or_
 from app.config import settings
 from app.database import get_db
-from app.models import Alert, Incident, IOC
-from app.schemas import AlertCreate, IncidentCreate, IncidentUpdate, IOCCreate
+from app.models import Alert, AttackChain, AttackChainAlert, Incident, IOC
+from app.schemas import (
+    AlertCreate,
+    AttackChainDetailOut,
+    AttackChainOut,
+    AttackChainStatusUpdate,
+    IncidentCreate,
+    IncidentUpdate,
+    IOCCreate,
+)
 from app.security import require_api_key
+from app.services.correlation import correlate_alert
 from app.services.detection import normalize_wazuh_event
 from app.services.soc_intel import (
     build_executive_report_markdown,
@@ -224,7 +233,8 @@ def create_alert(payload: AlertCreate, db: Session = Depends(get_db)):
     db.add(a)
     db.commit()
     db.refresh(a)
-    return alert_dict(a)
+    chain = correlate_alert(db, a)
+    return {**alert_dict(a), "correlated_chain_id": chain.id if chain else None}
 
 
 @router.post("/ingest/wazuh", dependencies=[Depends(require_api_key)])
@@ -244,7 +254,13 @@ def ingest_wazuh(payload: dict, db: Session = Depends(get_db)):
         existing = db.query(Alert).filter(Alert.external_id == ext_id).first() if ext_id else None
         return {"ingested": False, "duplicate": True, "alert": alert_dict(existing) if existing else None}
     db.refresh(a)
-    return {"ingested": True, "duplicate": False, "alert": alert_dict(a)}
+    chain = correlate_alert(db, a)
+    return {
+        "ingested": True,
+        "duplicate": False,
+        "alert": alert_dict(a),
+        "correlated_chain_id": chain.id if chain else None,
+    }
 
 
 @router.post("/ingest/wazuh-file", dependencies=[Depends(require_api_key)])
@@ -253,6 +269,7 @@ async def ingest_wazuh_file(file: UploadFile = File(...), db: Session = Depends(
         raise HTTPException(400, "Upload a .json, .jsonl, or .log JSON-lines file")
     content = (await file.read()).decode("utf-8", errors="replace")
     added, skipped, seen = 0, 0, set()
+    added_alerts: list[Alert] = []
     for line in content.splitlines():
         if not line.strip():
             continue
@@ -267,11 +284,17 @@ async def ingest_wazuh_file(file: UploadFile = File(...), db: Session = Depends(
             continue
         if ext_id:
             seen.add(ext_id)
-        db.add(Alert(**{k: v for k, v in normalized.items() if k != "raw_event"}, raw_event=json.dumps(event)))
+        new_alert = Alert(**{k: v for k, v in normalized.items() if k != "raw_event"}, raw_event=json.dumps(event))
+        db.add(new_alert)
+        added_alerts.append(new_alert)
         added += 1
     db.commit()
-    return {"ingested": added, "skipped_duplicates": skipped}
-
+    chains_triggered: set[int] = set()
+    for a in sorted(added_alerts, key=lambda x: x.timestamp or datetime.now(timezone.utc)):
+        chain = correlate_alert(db, a)
+        if chain:
+            chains_triggered.add(chain.id)
+    return {"ingested": added, "skipped_duplicates": skipped, "chains_triggered": len(chains_triggered)}
 
 @router.post("/alerts/{alert_id}/status", dependencies=[Depends(require_api_key)])
 def update_alert_status(alert_id: int, payload: dict, db: Session = Depends(get_db)):
@@ -468,3 +491,49 @@ def report_summary(db: Session = Depends(get_db)):
     stats_data = stats(db=db)
     latest = [alert_dict(x) for x in db.query(Alert).order_by(desc(Alert.timestamp)).limit(10).all()]
     return {"generated_at": datetime.now(timezone.utc).isoformat(), "metrics": stats_data, "latest_alerts": latest}
+
+
+@router.get("/chains", response_model=list[AttackChainOut])
+def list_attack_chains(status: str | None = None, db: Session = Depends(get_db)):
+    q = db.query(AttackChain)
+    if status:
+        q = q.filter(AttackChain.status == status.upper())
+    return (
+        q.order_by((AttackChain.status != "OPEN").asc(), desc(AttackChain.last_seen))
+        .limit(50)
+        .all()
+    )
+
+
+@router.get("/chains/{chain_id}", response_model=AttackChainDetailOut)
+def get_attack_chain(chain_id: int, db: Session = Depends(get_db)):
+    chain = db.get(AttackChain, chain_id)
+    if not chain:
+        raise HTTPException(404, "Attack chain not found")
+    linked_alerts = (
+        db.query(Alert)
+        .join(AttackChainAlert, AttackChainAlert.alert_id == Alert.id)
+        .filter(AttackChainAlert.chain_id == chain_id)
+        .order_by(Alert.timestamp.asc())
+        .all()
+    )
+    return AttackChainDetailOut(
+        **AttackChainOut.model_validate(chain).model_dump(),
+        alerts=linked_alerts,
+    )
+
+
+@router.patch("/chains/{chain_id}", response_model=AttackChainOut, dependencies=[Depends(require_api_key)])
+def update_attack_chain_status(
+    chain_id: int,
+    payload: AttackChainStatusUpdate,
+    db: Session = Depends(get_db),
+):
+    chain = db.get(AttackChain, chain_id)
+    if not chain:
+        raise HTTPException(404, "Attack chain not found")
+    chain.status = payload.status
+    chain.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(chain)
+    return chain

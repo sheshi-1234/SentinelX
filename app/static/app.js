@@ -176,6 +176,7 @@ async function refresh() {
   await Promise.all([
     loadStats(),
     loadAnalytics(),
+    loadAttackChains(),
     loadMitre(),
     loadAlerts(),
     loadVulnerabilities(),
@@ -221,8 +222,6 @@ function filterByRule(ruleId) {
   document.getElementById('alerts')?.scrollIntoView({ behavior: 'smooth' });
 }
 
-
-
 async function loadAnalytics() {
   const hideSca = document.getElementById('hideSca').checked;
   const data = await api('/analytics?hide_sca=' + (hideSca ? 'true' : 'false'));
@@ -240,8 +239,9 @@ async function loadAnalytics() {
   badge.textContent = level;
   badge.className = `pill ${level.toLowerCase()}`;
 
+  const endpoints = data.endpoint_risks || [];
   const epEl = document.getElementById('endpointRisks');
-  epEl.innerHTML = (data.endpoint_risks || []).map(ep => `
+  epEl.innerHTML = endpoints.map(ep => `
     <div class="ep-row">
       <div class="ep-row-top">
         <strong>${esc(ep.agent)}</strong>
@@ -275,20 +275,23 @@ async function loadAnalytics() {
   const trend = data.trend || [];
   const trendEl = document.getElementById('trendChart');
   if (trend.length) {
-    const maxVal = Math.max(...trend.map(t => t.total), 1);
+    const maxVal = Math.max(...trend.map(t => Number(t.total || 0)), 1);
     const logMax = Math.log10(maxVal + 1);
     trendEl.innerHTML = trend.map(t => {
-      const hPct = Math.max(12, Math.round((Math.log10(t.total + 1) / logMax) * 100));
-      const critPct = t.total > 0 ? Math.min(100, Math.round(((t.critical + t.high) / t.total) * 100)) : 0;
+      const total = Number(t.total || 0);
+      const crit = Number(t.critical || 0);
+      const high = Number(t.high || 0);
+      const hPct = Math.max(12, Math.round((Math.log10(total + 1) / logMax) * 100));
+      const critPct = total > 0 ? Math.min(100, Math.round(((crit + high) / total) * 100)) : 0;
       return `
-        <div class="trend-col" title="${esc(t.bucket)}: ${t.total} total (${t.critical} critical, ${t.high} high)">
-          <span class="trend-val">${t.total}</span>
+        <div class="trend-col" title="${esc(t.bucket)}: ${total} total (${crit} critical, ${high} high)">
+          <span class="trend-val">${total}</span>
           <div class="trend-bar-wrap">
             <div class="trend-bar" style="height:${hPct}%">
               ${critPct > 0 ? `<div class="trend-bar-crit" style="height:${critPct}%"></div>` : ''}
             </div>
           </div>
-          <span class="trend-lbl">${esc(t.bucket.slice(-5))}</span>
+          <span class="trend-lbl">${esc(String(t.bucket || '').slice(-5))}</span>
         </div>
       `;
     }).join('');
@@ -297,7 +300,8 @@ async function loadAnalytics() {
   }
 
   const sev = data.severity_breakdown || {};
-  const sevTotal = Object.values(sev).reduce((a, b) => a + Number(b || 0), 0) || 1;
+  const rawTotal = Object.values(sev).reduce((a, b) => a + Number(b || 0), 0);
+  const sevTotal = rawTotal || 1;
   document.getElementById('severityBars').innerHTML = ['critical', 'high', 'medium', 'low', 'info'].map(k => {
     const count = Number(sev[k] || 0);
     const pct = Math.round((count / sevTotal) * 100);
@@ -309,6 +313,32 @@ async function loadAnalytics() {
       </div>
     `;
   }).join('');
+
+  const summaryEl = document.getElementById('telemetrySummary');
+  if (summaryEl) {
+    const highCrit = Number(sev.critical || 0) + Number(sev.high || 0);
+    const highCritPct = rawTotal ? Math.round((highCrit / rawTotal) * 100) : 0;
+    const peak = trend.reduce((best, t) => (!best || Number(t.total || 0) > Number(best.total || 0) ? t : best), null);
+    const topEp = endpoints.reduce((best, ep) => (!best || Number(ep.risk_score || 0) > Number(best.risk_score || 0) ? ep : best), null);
+
+    summaryEl.innerHTML = `
+      <div class="telemetry-stat">
+        <label>High / Crit Share</label>
+        <strong>${highCritPct}%</strong>
+        <small>${highCrit} of ${rawTotal} alerts</small>
+      </div>
+      <div class="telemetry-stat">
+        <label>Peak Bucket</label>
+        <strong>${peak ? Number(peak.total || 0) : 0} alerts</strong>
+        <small>${peak ? esc(peak.bucket) : 'No trend data'}</small>
+      </div>
+      <div class="telemetry-stat">
+        <label>Top Risk Host</label>
+        <strong title="${topEp ? esc(topEp.agent) : ''}">${topEp ? esc(topEp.agent) : '—'}</strong>
+        <small>${topEp ? `${topEp.risk_score}/100 &middot; ${endpoints.length} hosts` : 'No endpoints'}</small>
+      </div>
+    `;
+  }
 }
 
 async function loadMitre() {
@@ -356,6 +386,156 @@ async function loadAlerts() {
       <td><button class="btn btn-ghost btn-sm" onclick="inspectAlert(${a.id})">Inspect</button></td>
     </tr>
   `).join('') || '<tr><td colspan="9" class="empty-cell">No alerts match the active filters.</td></tr>';
+}
+
+async function loadAttackChains() {
+  const panel = document.getElementById('chainsPanel');
+  const listEl = document.getElementById('attackChainsList');
+  const badge = document.getElementById('chainsCountBadge');
+  if (!panel || !listEl) return;
+
+  const statusFilter = document.getElementById('chainStatusFilter')?.value || '';
+  const allChains = await api('/chains');
+  if (!allChains.length) {
+    panel.style.display = 'none';
+    return;
+  }
+
+  panel.style.display = 'block';
+  const openCount = allChains.filter(c => c.status === 'OPEN').length;
+  if (badge) badge.textContent = `${openCount} open / ${allChains.length} total`;
+
+  const visible = statusFilter ? allChains.filter(c => c.status === statusFilter) : allChains;
+
+  listEl.innerHTML = visible.map(c => {
+    const sevClass = String(c.severity || 'high').toLowerCase();
+    const statusClass = String(c.status || 'open').toLowerCase();
+    const flowHtml = (c.tactics || [])
+      .map(t => `<span class="tactic-pill">${esc(t)}</span>`)
+      .join('<span class="tactic-arrow">&rarr;</span>');
+    const techHtml = (c.techniques || [])
+      .map(tid => `<span class="code-tag mitre-tag">${esc(tid)}</span>`)
+      .join(' ');
+
+    return `
+      <div class="chain-card">
+        <div class="chain-card-top">
+          <strong>${esc(c.chain_name)}</strong>
+          <div class="chain-badges">
+            <span class="pill ${esc(sevClass)}">${esc(c.severity)}</span>
+            <span class="status-pill status-${esc(statusClass)}">${esc(c.status.replace('_', ' '))}</span>
+          </div>
+        </div>
+        <div class="list-card-meta">
+          CHAIN-${c.id} &middot; Host: ${esc(c.agent)} &middot; Risk: ${c.risk_score}/100 &middot; ${c.alert_count} alerts &middot; Last: ${esc(fmtTime(c.last_seen))}
+        </div>
+        <div class="chain-flow">${flowHtml}</div>
+        <div class="chain-flow">${techHtml}</div>
+        <div class="list-card-foot">
+          <button class="btn btn-ghost btn-sm" onclick="inspectChain(${c.id})">Inspect Chain</button>
+          <button class="btn btn-ghost btn-sm" onclick="openChainStatusDialog(${c.id}, '${esc(c.status)}')">Update Status</button>
+        </div>
+      </div>
+    `;
+  }).join('') || '<div class="empty-state">No attack chains match this status filter.</div>';
+}
+
+async function inspectChain(chainId) {
+  const drawer = document.getElementById('alertDrawer');
+  document.getElementById('mMeta').textContent = 'LOADING CHAIN #' + chainId;
+  document.getElementById('mTitle').textContent = 'Fetching correlated kill chain...';
+  document.getElementById('mBody').innerHTML = '';
+  drawer.classList.add('open');
+
+  try {
+    const c = await api('/chains/' + chainId);
+    const sevClass = String(c.severity || 'high').toLowerCase();
+    const statusOptions = ['OPEN', 'INVESTIGATING', 'CONTAINED', 'RESOLVED', 'FALSE_POSITIVE']
+      .map(s => `<option value="${s}" ${c.status === s ? 'selected' : ''}>${s.replace('_', ' ')}</option>`)
+      .join('');
+    const flowHtml = (c.tactics || [])
+      .map(t => `<span class="tactic-pill">${esc(t)}</span>`)
+      .join('<span class="tactic-arrow">&rarr;</span>');
+
+    document.getElementById('mMeta').textContent = `ATTACK CHAIN #${c.id} · ${fmtTime(c.first_seen)} → ${fmtTime(c.last_seen)}`;
+    document.getElementById('mTitle').textContent = c.chain_name;
+
+    const timelineHtml = (c.alerts || []).map((a, idx) => `
+      <div class="chain-step">
+        <div class="chain-step-info">
+          <div class="chain-step-meta">
+            <span class="mono-muted">#${idx + 1} · ${esc(fmtTime(a.timestamp))}</span>
+            <span class="pill ${esc(a.severity)}">${esc(a.severity)}</span>
+            ${a.rule_id ? `<span class="code-tag">Rule ${esc(a.rule_id)}</span>` : ''}
+            ${a.mitre_id ? `<span class="code-tag mitre-tag">${esc(a.mitre_id)}</span>` : ''}
+          </div>
+          <span class="det-title">${esc(a.title)}</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="inspectAlert(${a.id})">Inspect</button>
+      </div>
+    `).join('') || '<div class="empty-state">No linked alerts found.</div>';
+
+    document.getElementById('mBody').innerHTML = `
+      <div class="kv-grid">
+        <div class="kv-card"><label>Severity</label><span class="pill ${esc(sevClass)}">${esc(c.severity)}</span></div>
+        <div class="kv-card"><label>Endpoint</label><span class="mono">${esc(c.agent)}</span></div>
+        <div class="kv-card"><label>Risk Score</label><span class="mono">${c.risk_score}/100</span></div>
+        <div class="kv-card"><label>Linked Alerts</label><span class="mono">${c.alert_count}</span></div>
+      </div>
+      <div class="desc-box">
+        <div class="sub-eyebrow" style="margin-bottom:8px;">Correlated Kill-Chain Progression</div>
+        <div class="chain-flow">${flowHtml}</div>
+      </div>
+      <div class="actions-bar">
+        <select id="cStatus" class="select-input">${statusOptions}</select>
+        <button class="btn btn-primary btn-sm" onclick="saveChainStatus(${c.id})">Update Chain Status</button>
+      </div>
+      <div>
+        <div class="sub-eyebrow" style="margin-bottom:8px;">Chronological Linked Alerts</div>
+        <div class="chain-timeline">${timelineHtml}</div>
+      </div>
+    `;
+  } catch (e) {
+    document.getElementById('mBody').innerHTML = `<div class="empty-state">Error loading attack chain: ${esc(e.message)}</div>`;
+  }
+}
+
+async function saveChainStatus(chainId) {
+  const status = document.getElementById('cStatus').value;
+  try {
+    await api(`/chains/${chainId}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+    showToast(`CHAIN-${chainId} marked as ${status.replace('_', ' ')}`, 'success');
+    await refresh();
+    await inspectChain(chainId);
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function openChainStatusDialog(chainId, current) {
+  openDialog({
+    title: `Update Attack Chain CHAIN-${chainId}`,
+    subtitle: 'Change correlated kill-chain status',
+    submitLabel: 'Update',
+    fields: [
+      {
+        name: 'status',
+        label: 'Status',
+        type: 'select',
+        value: current === 'OPEN' ? 'INVESTIGATING' : current,
+        options: ['OPEN', 'INVESTIGATING', 'CONTAINED', 'RESOLVED', 'FALSE_POSITIVE']
+      }
+    ],
+    onSubmit: async ({ status }) => {
+      try {
+        await api(`/chains/${chainId}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+        showToast(`CHAIN-${chainId} updated to ${status.replace('_', ' ')}`, 'success');
+        await refresh();
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+  });
 }
 
 async function loadVulnerabilities() {

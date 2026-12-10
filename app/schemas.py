@@ -1,4 +1,5 @@
-from pydantic import BaseModel, Field
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal, Any
 
 Severity = Literal["critical", "high", "medium", "low", "info"]
@@ -31,3 +32,42 @@ class IOCCreate(BaseModel):
     risk: Literal["unknown", "low", "medium", "high", "malicious"] = "unknown"
     source: str = "manual"
     notes: str = ""
+
+ChainStatus = Literal["OPEN", "INVESTIGATING", "CONTAINED", "RESOLVED", "FALSE_POSITIVE"]
+
+
+class LinkedAlertSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    timestamp: datetime
+    title: str
+    severity: str
+    agent: str | None = None
+    rule_id: str | None = None
+    mitre_id: str | None = None
+    status: str
+
+
+class AttackChainOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    chain_name: str
+    agent: str
+    severity: str
+    status: str
+    tactics: list[str]
+    techniques: list[str]
+    alert_count: int
+    risk_score: int
+    first_seen: datetime
+    last_seen: datetime
+
+
+class AttackChainDetailOut(AttackChainOut):
+    alerts: list[LinkedAlertSummary] = []
+
+
+class AttackChainStatusUpdate(BaseModel):
+    status: ChainStatus
